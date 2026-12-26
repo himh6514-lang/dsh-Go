@@ -162,6 +162,32 @@ class NotifyTap {
   int get hashCode => Object.hash(host, sessionId, kind, eventId);
 }
 
+/// A short text submitted through the live activity's Android RemoteInput.
+class NotifyLiveReply {
+  const NotifyLiveReply({required this.host, required this.sessionId, required this.text});
+
+  static NotifyLiveReply? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final host = raw['host'];
+    final sessionId = raw['sessionId'];
+    final text = raw['text'];
+    if (host is! String ||
+        sessionId is! String ||
+        sessionId.isEmpty ||
+        sessionId.length > 200 ||
+        text is! String ||
+        text.trim().isEmpty ||
+        text.length > 4000) {
+      return null;
+    }
+    return NotifyLiveReply(host: HostRef.decode(host), sessionId: sessionId, text: text.trim());
+  }
+
+  final HostRef host;
+  final String sessionId;
+  final String text;
+}
+
 /// How answering a [NotifyAction] went; the notification shows it.
 enum NotifyActionResult { handled, gone, failed }
 
@@ -482,12 +508,14 @@ class LiveSystemStatus {
 String notifyGroup(HostRef host, String sessionId) => '${host.kind.name}:${host.id}|$sessionId';
 
 class NotifyChannel {
-  NotifyChannel({MethodChannel? methods, EventChannel? taps})
+  NotifyChannel({MethodChannel? methods, EventChannel? taps, EventChannel? liveReplies})
     : _methods = methods ?? const MethodChannel('dsh/notify'),
-      _taps = taps ?? const EventChannel('dsh/notify/taps');
+      _taps = taps ?? const EventChannel('dsh/notify/taps'),
+      _liveReplies = liveReplies ?? const EventChannel('dsh/notify/live_replies');
 
   final MethodChannel _methods;
   final EventChannel _taps;
+  final EventChannel _liveReplies;
   final EventChannel _actions = const EventChannel('dsh/notify/actions');
 
   Future<NotifySystemStatus> status() async {
@@ -622,6 +650,14 @@ class NotifyChannel {
       .map(NotifyTap.fromMap)
       .where((t) => t != null)
       .cast<NotifyTap>()
+      .handleError((Object _) {}, test: (e) => e is MissingPluginException || e is PlatformException);
+
+  /// Text replies entered from the expanded Android live activity.
+  Stream<NotifyLiveReply> get liveReplies => _liveReplies
+      .receiveBroadcastStream()
+      .map(NotifyLiveReply.fromMap)
+      .where((reply) => reply != null)
+      .cast<NotifyLiveReply>()
       .handleError((Object _) {}, test: (e) => e is MissingPluginException || e is PlatformException);
 
   /// Approval buttons tapped on our notifications. Same rule as [taps]: listen
