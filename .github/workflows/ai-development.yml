@@ -2,7 +2,7 @@ name: DSH Go AI Development
 
 on:
   issues:
-    types: [labeled]
+    types: [opened]
   workflow_dispatch:
     inputs:
       task:
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   develop:
     name: One bounded Gemini coding session
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.label.name == 'ai-task' && github.event.issue.author_association == 'OWNER') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (startsWith(github.event.issue.title, '[AI]') && github.event.issue.author_association == 'OWNER') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
