@@ -322,6 +322,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
   /// state to read or replace).
   bool _built = false;
   StreamSubscription<NotifyAction>? _actions;
+  StreamSubscription<NotifyLiveReply>? _liveReplies;
 
   NotifyChannel get _channel => ref.read(notifyChannelProvider);
 
@@ -341,6 +342,9 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       _actions = channel.actions.listen((action) async {
         await channel.completeAction(action, await respondAction(action));
       });
+      _liveReplies = channel.liveReplies.listen((reply) async {
+        await sendLiveReply(reply);
+      });
     }());
     ref.onDispose(() {
       _lifetime = Object();
@@ -348,6 +352,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
       _bannerQueue.clear();
       _inactiveTerminal.clear();
       unawaited(_actions?.cancel());
+      unawaited(_liveReplies?.cancel());
       for (final (_, tracker) in _trackers.values) {
         unawaited(tracker.dispose());
       }
@@ -422,6 +427,31 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
     });
     _built = true;
     return null;
+  }
+
+  /// Sends an inline live-activity reply to the exact Host/session carried by Android.
+  /// This deliberately uses the host's live client instead of the currently selected chat.
+  Future<bool> sendLiveReply(NotifyLiveReply reply) async {
+    final attached = _trackers[reply.host];
+    if (attached == null || !attached.$2.source.connected) return false;
+    final client = attached.$1.client;
+    final generation = client.mux.generation;
+    final lifetime = _lifetime;
+    bool current() =>
+        ref.mounted &&
+        identical(_lifetime, lifetime) &&
+        identical(_trackers[reply.host]?.$2, attached.$2) &&
+        attached.$2.source.connected &&
+        client.mux.generation == generation;
+    if (!current() || generation == null) return false;
+    try {
+      await client.prompt(reply.sessionId, reply.text, mode: PromptMode.queue);
+      if (!current()) return false;
+      open(reply.host, reply.sessionId);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Answers the approval behind a tapped notification button on its host.
