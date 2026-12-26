@@ -21,6 +21,7 @@ import io.github.ccch1mneyyy.dsh_app.phone.CompanionScreenBridge
 import io.github.ccch1mneyyy.dsh_app.phone.CompanionScreenPauseReceiver
 import io.github.ccch1mneyyy.dsh_app.phone.PhoneNotificationMarker
 import io.github.ccch1mneyyy.dsh_app.phone.SystemActions
+import io.github.ccch1mneyyy.dsh_app.theme.ThemeAccent
 import java.io.File
 import java.io.RandomAccessFile
 
@@ -168,6 +169,7 @@ internal object CompanionConversationNotification {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context)
         val displayName = PhoneNotificationMarker.label(name)
         builder.setSmallIcon(R.drawable.ic_stat_dsh)
+            .setColor(ThemeAccent.notificationColor(context))
             .setContentTitle(displayName).setContentText(lines.lastOrNull()?.text ?: AppStrings.get(context, R.string.companion_always_here))
             .setContentIntent(open).setOngoing(resident).setAutoCancel(!resident).setOnlyAlertOnce(quiet)
             .setCategory(if (reminder) Notification.CATEGORY_REMINDER else Notification.CATEGORY_MESSAGE)
@@ -202,7 +204,8 @@ internal object CompanionConversationNotification {
             builder.setContentText(AppStrings.get(context, R.string.companion_is_here))
         }
         val neutral = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context))
-            .setSmallIcon(R.drawable.ic_stat_dsh).setContentTitle(displayName)
+            .setSmallIcon(R.drawable.ic_stat_dsh).setColor(ThemeAccent.notificationColor(context))
+            .setContentTitle(displayName)
             .setContentText(AppStrings.get(context, R.string.companion_is_here)).build()
         builder.setPublicVersion(neutral)
         builder.setExtras(Bundle().apply {
