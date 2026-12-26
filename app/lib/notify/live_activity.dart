@@ -45,6 +45,7 @@ class LiveActivity {
     this.declineLabel,
     this.hasActiveRuns,
     this.badgeCount,
+    this.recentMessages = const [],
   });
 
   final LiveKind kind;
@@ -85,6 +86,28 @@ class LiveActivity {
   /// Extra concurrent active runs or pending items beyond the primary one (0 when single).
   final int? badgeCount;
 
+  /// The last two visible chat lines; omitted from the lock-screen public version.
+  final List<String> recentMessages;
+
+  LiveActivity withRecentMessages(List<String> messages) => LiveActivity(
+    kind: kind,
+    title: title,
+    text: text,
+    chip: chip,
+    publicText: publicText,
+    mood: mood,
+    since: since,
+    target: target,
+    eventId: eventId,
+    focusChip: focusChip,
+    requestId: requestId,
+    approveLabel: approveLabel,
+    declineLabel: declineLabel,
+    hasActiveRuns: hasActiveRuns,
+    badgeCount: badgeCount,
+    recentMessages: List.unmodifiable(messages.take(2)),
+  );
+
   Map<String, Object?> toMap() => {
     'kind': kind.name,
     'title': title,
@@ -101,6 +124,7 @@ class LiveActivity {
     'declineLabel': ?declineLabel,
     'hasActiveRuns': ?hasActiveRuns,
     'badgeCount': ?badgeCount,
+    if (recentMessages.isNotEmpty) 'recentMessages': recentMessages,
   };
 
   @override
@@ -120,7 +144,8 @@ class LiveActivity {
       other.approveLabel == approveLabel &&
       other.declineLabel == declineLabel &&
       other.hasActiveRuns == hasActiveRuns &&
-      other.badgeCount == badgeCount;
+      other.badgeCount == badgeCount &&
+      listEquals(other.recentMessages, recentMessages);
 
   @override
   int get hashCode => Object.hash(
@@ -139,6 +164,7 @@ class LiveActivity {
     declineLabel,
     hasActiveRuns,
     badgeCount,
+    Object.hashAll(recentMessages),
   );
 
   @override
