@@ -53,7 +53,9 @@ final livePushProvider = Provider<LivePush>((ref) {
   final canStop = os == 'android'
       ? ref.watch(petStateProvider.select((s) => s.canStop && target != null && s.target == target))
       : null;
-  final accentArgb = os == 'android' ? ref.watch(accentProvider).seed.toARGB32() : null;
+  final accent = os == 'android' ? ref.watch(accentProvider) : null;
+  final accentArgb = accent?.seed.toARGB32();
+  final accentDarkArgb = accent?.seedDark.toARGB32();
   final locale = AppLocale.current.languageCode;
   return LivePush(
     enabled: enabled,
@@ -66,6 +68,7 @@ final livePushProvider = Provider<LivePush>((ref) {
     hasActiveRuns: hasActiveRuns,
     canStop: canStop,
     accentArgb: accentArgb,
+    accentDarkArgb: accentDarkArgb,
     badgeCount: activity?.badgeCount,
     locale: locale,
   );
