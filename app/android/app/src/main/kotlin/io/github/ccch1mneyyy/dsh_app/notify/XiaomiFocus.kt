@@ -131,7 +131,10 @@ object XiaomiFocus {
         val proto = protocolVersion.coerceIn(1, 3)
         val visibleActions = if (locked) emptyList() else actions.take(MAX_ACTIONS)
         var title = if (locked) AppStrings.APP_NAME else c.title
-        var text = if (locked) c.publicText else c.text
+        var text = if (locked) c.publicText else buildList {
+            if (c.text.isNotBlank()) add(c.text)
+            addAll(c.recentMessages)
+        }.joinToString("\n")
         while (true) {
             val json = Json.write(template(c, word, title, text, proto, visibleActions, locked))
             if (json.toByteArray(Charsets.UTF_8).size <= PARAM_MAX_BYTES || (title.length <= 8 && text.isEmpty())) return json
