@@ -76,6 +76,15 @@ class LiveContentTest {
         assertEquals(0xFF4D6BFE.toInt(), overridden.accentArgb)
     }
 
+    @Test fun readsOnlyTheLastTwoRecentChatLinesAndCapsTheirLength() {
+        val messages = listOf("你：第一句", "DSH：第二句", "你：" + "字".repeat(240))
+        val c = LiveContent.fromMap(running + ("recentMessages" to messages))!!
+        assertEquals(2, c.recentMessages.size)
+        assertEquals("DSH：第二句", c.recentMessages.first())
+        assertEquals(180, c.recentMessages.last().length)
+        assertEquals(emptyList<String>(), LiveContent.fromMap(running)!!.recentMessages)
+    }
+
     @Test fun requestIdOnlyAppliesToWaitingKind() {
         val c = LiveContent.fromMap(running + ("requestId" to "req-1"))!!
         assertNull(c.requestId)
