@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
@@ -260,6 +261,7 @@ object LiveActivity {
 
     private val unlockLock = Any()
     private var unlockReceiver: BroadcastReceiver? = null
+    private var configurationReceiver: BroadcastReceiver? = null
 
     /** The app DSH works in and its icon as the island shows it (the floating bar found it; [setPhoneIcon]). */
     @Volatile private var phoneIcon: Pair<String, Bitmap>? = null
@@ -564,7 +566,32 @@ object LiveActivity {
         )
     }
 
-    private fun attach(context: Context): Context = context.applicationContext.also { app = it }
+    private fun attach(context: Context): Context {
+        val ctx = context.applicationContext
+        app = ctx
+        synchronized(this) {
+            if (configurationReceiver == null) {
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        if (intent.action == Intent.ACTION_CONFIGURATION_CHANGED) {
+                            refresh(ctx, immediate = true)
+                        }
+                    }
+                }
+                val registered = runCatching {
+                    val filter = IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED)
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        ctx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                    } else {
+                        @Suppress("UnspecifiedRegisterReceiverFlag")
+                        ctx.registerReceiver(receiver, filter)
+                    }
+                }.isSuccess
+                if (registered) configurationReceiver = receiver
+            }
+        }
+        return ctx
+    }
 
     private fun enabled(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(K_ENABLED, true)
 
@@ -641,7 +668,12 @@ object LiveActivity {
             content.requestId != null && content.requestId == pendingApprovalId
         }
         val locked = isLocked(ctx)
-        val color = content.accentArgb ?: ThemeAccent.notificationColor(ctx)
+        val dark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val color = if (dark) {
+            content.accentDarkArgb ?: ThemeAccent.notificationColor(ctx)
+        } else {
+            content.accentArgb ?: ThemeAccent.notificationColor(ctx)
+        }
         val renderKey = RenderKey(content, locked, processingApproval, color)
         if (!forced && renderKey == shownKey) return
         val ok = runCatching { post(ctx, content, locked, processingApproval, color) }
