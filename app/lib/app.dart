@@ -253,7 +253,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.home == null) ref.watch(liveActivityBridgeProvider);
+    if (widget.home == null && Platform.isAndroid) ref.watch(liveActivityBridgeProvider);
     if (widget.home == null) ref.watch(remoteBackgroundProvider);
     // Only Android's native phone control knows her sessions.
     if (Platform.isAndroid) {
