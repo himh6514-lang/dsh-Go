@@ -445,7 +445,7 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
         (generation == null || client.mux.generation == generation);
     if (!current()) return false;
     try {
-      await client.prompt(reply.sessionId, reply.text, mode: PromptMode.queue);
+      await client.prompt(reply.sessionId, reply.text, mode: reply.mode);
       if (!current()) return false;
       open(reply.host, reply.sessionId);
       return true;
