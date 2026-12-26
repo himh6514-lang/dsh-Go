@@ -86,6 +86,7 @@ class AppearanceController extends Notifier<AppearanceSettings> {
   /// 当前配色的浅色主色(ARGB),给原生通知的强调色读
   /// (`DynamicColorPlugin.kt` 的 `ThemeAccent`)。
   static const notifyColorKey = 'appearance.notify_color';
+  static const notifyDarkColorKey = 'appearance.notify_color_dark';
 
   late Future<void> _loaded;
 
@@ -442,14 +443,19 @@ final accentProvider = Provider<AppAccent>((ref) {
 });
 
 int? _published;
+int? _publishedDark;
 
-/// 原生通知读这个值给小图标着色;只在变了时写。
+/// 原生通知按系统深浅色读取对应主色;只在变了时写。
 Future<void> _publishNotifyColor(AppAccent accent) async {
-  final argb = accent.seed.toARGB32();
-  if (_published == argb) return;
-  _published = argb;
+  final light = accent.seed.toARGB32();
+  final dark = accent.seedDark.toARGB32();
+  if (_published == light && _publishedDark == dark) return;
+  _published = light;
+  _publishedDark = dark;
   try {
-    await (await SharedPreferences.getInstance()).setInt(AppearanceController.notifyColorKey, argb);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(AppearanceController.notifyColorKey, light);
+    await prefs.setInt(AppearanceController.notifyDarkColorKey, dark);
   } catch (_) {
     // Tests: no backend.
   }
