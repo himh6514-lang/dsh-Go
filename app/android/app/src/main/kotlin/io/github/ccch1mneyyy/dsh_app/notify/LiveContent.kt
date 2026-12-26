@@ -49,6 +49,8 @@ data class LiveContent(
     val accentArgb: Int? = null,
     /** Dark-mode theme accent; selected when the system UI is dark. */
     val accentDarkArgb: Int? = null,
+    /** Last visible conversation lines; never rendered on the lock screen. */
+    val recentMessages: List<String> = emptyList(),
     /** Extra concurrent runs or pending items (0 = single). */
     val badgeCount: Int = 0,
     /** App locale ("zh" | "en" | "ja" | "ru" | "es" | "ko"); part of equality so language changes trigger immediate repost. */
@@ -126,6 +128,10 @@ data class LiveContent(
                 hasActiveRuns = (raw("hasActiveRuns") as? Boolean) ?: (kind == Kind.RUNNING),
                 accentArgb = (raw("accentArgb") as? Number)?.toInt(),
                 accentDarkArgb = (raw("accentDarkArgb") as? Number)?.toInt(),
+                recentMessages = (raw("recentMessages") as? List<*>)
+                    ?.mapNotNull { (it as? String)?.trim()?.takeIf(String::isNotEmpty)?.take(180) }
+                    ?.takeLast(2)
+                    ?: emptyList(),
                 badgeCount = (raw("badgeCount") as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
                 locale = AppStrings.supportedLanguage(trimmed("locale", 16)),
                 stopAllowed = (raw("canStop") as? Boolean) ?: true,
