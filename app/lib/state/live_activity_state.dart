@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
@@ -11,11 +12,20 @@ import '../notify/live_art.dart';
 import '../pets/pet_signals.dart';
 import '../pets/pet_state.dart';
 import 'android_features.dart';
+import 'chat_state.dart';
 import 'appearance_state.dart';
+import 'hosts_state.dart';
 import 'locale_state.dart';
 import 'notify_state.dart';
 
 export '../notify/live_activity.dart';
+
+String _liveChatLine(String speaker, String text) {
+  final compact = text.replaceAll(RegExp(r'\\s+'), ' ').trim();
+  if (compact.isEmpty) return '';
+  final clipped = compact.length > 120 ? '${compact.substring(0, 119)}…' : compact;
+  return '$speaker：$clipped';
+}
 
 /// Titles seen running or focused, so a finished conversation keeps its name.
 final _liveTitlesProvider = Provider<Map<PetTarget, String>>((ref) => <PetTarget, String>{});
@@ -28,7 +38,7 @@ final liveActivityProvider = Provider<LiveActivity?>((ref) {
   final titles = ref.watch(_liveTitlesProvider);
   learnLiveTitles(titles, signals.runs, focus: signals.focus);
   final prefs = ref.watch(notifyPrefsProvider);
-  return liveActivityOf(
+  final activity = liveActivityOf(
     pet: ref.watch(petStateProvider),
     runs: signals.runs,
     pending: signals.pending,
@@ -37,6 +47,22 @@ final liveActivityProvider = Provider<LiveActivity?>((ref) {
     showDone: prefs.done,
     showFailed: prefs.failed,
   );
+  // Only read a transcript when its Host is the active connection. ChatController
+  // is scoped to activeHostProvider, so using it for another Host would be unsafe.
+  final target = activity?.target;
+  if (target == null || target.host != ref.watch(activeHostProvider)) return activity;
+  final items = ref.watch(chatProvider(target.sessionId).select((state) => state.items));
+  final lines = <String>[];
+  for (final item in items) {
+    if (item case UserChatItem(:final text)) {
+      final line = _liveChatLine('你', text);
+      if (line.isNotEmpty) lines.add(line);
+    } else if (item case AssistantChatItem(:final text)) {
+      final line = _liveChatLine('DSH', text);
+      if (line.isNotEmpty) lines.add(line);
+    }
+  }
+  return activity?.withRecentMessages(lines.skip((lines.length - 2).clamp(0, lines.length)).toList()) ?? activity;
 });
 
 /// What `dsh/notify` is told: off with notifications or the switch, else the
