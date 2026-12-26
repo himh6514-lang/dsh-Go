@@ -164,7 +164,12 @@ class NotifyTap {
 
 /// A short text submitted through the live activity's Android RemoteInput.
 class NotifyLiveReply {
-  const NotifyLiveReply({required this.host, required this.sessionId, required this.text});
+  const NotifyLiveReply({
+    required this.host,
+    required this.sessionId,
+    required this.text,
+    this.mode = PromptMode.queue,
+  });
 
   static NotifyLiveReply? fromMap(Object? raw) {
     if (raw is! Map) return null;
@@ -180,12 +185,18 @@ class NotifyLiveReply {
         text.length > 4000) {
       return null;
     }
-    return NotifyLiveReply(host: HostRef.decode(host), sessionId: sessionId, text: text.trim());
+    return NotifyLiveReply(
+      host: HostRef.decode(host),
+      sessionId: sessionId,
+      text: text.trim(),
+      mode: raw['mode'] == 'steer' ? PromptMode.steer : PromptMode.queue,
+    );
   }
 
   final HostRef host;
   final String sessionId;
   final String text;
+  final PromptMode mode;
 }
 
 /// How answering a [NotifyAction] went; the notification shows it.
