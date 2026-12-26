@@ -1,0 +1,74 @@
+name: DSH Go Cloud Watch
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  issues: read
+
+concurrency:
+  group: dsh-go-cloud-watch
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    name: Check development branch and CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      TARGET_BRANCH: feature/voice-wakeup
+    steps:
+      - name: Collect repository status
+        id: collect
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="https://api.github.com/repos/$REPO"
+          headers=(-H "Accept: application/vnd.github+json" -H "Authorization: Bearer $GH_TOKEN" -H "X-GitHub-Api-Version: 2022-11-28")
+          branch_json="$(curl -fsSL "${headers[@]}" "$api/branches/feature%2Fvoice-wakeup")"
+          commit_sha="$(jq -r '.commit.sha' <<<"$branch_json")"
+          commit_msg="$(jq -r '.commit.commit.message | split("\n")[0]' <<<"$branch_json")"
+          commit_date="$(jq -r '.commit.commit.author.date' <<<"$branch_json")"
+          runs_json="$(curl -fsSL "${headers[@]}" "$api/actions/runs?branch=feature%2Fvoice-wakeup&per_page=10")"
+          latest_run="$(jq -c '.workflow_runs[0] // empty' <<<"$runs_json")"
+          issues_json="$(curl -fsSL "${headers[@]}" "$api/issues?state=open&per_page=100")"
+          issue_count="$(jq '[.[] | select(.pull_request == null)] | length' <<<"$issues_json")"
+          mkdir -p "$RUNNER_TEMP/watch"
+          {
+            echo "# DSH Go 云端仓库巡检"
+            echo
+            echo "- 检查时间（UTC）：$(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "- 目标分支：`$TARGET_BRANCH`"
+            echo "- 最新提交：`$commit_sha`"
+            echo "- 提交信息：$commit_msg"
+            echo "- 提交时间：$commit_date"
+            echo "- 未关闭 Issue 数：$issue_count"
+            echo
+            echo "## 最近一次 Actions"
+            if [[ -n "$latest_run" ]]; then
+              echo "- 工作流：$(jq -r '.name' <<<"$latest_run")"
+              echo "- 状态：$(jq -r '.status' <<<"$latest_run") / $(jq -r '.conclusion // "尚未结束"' <<<"$latest_run")"
+              echo "- 运行编号：#$(jq -r '.run_number' <<<"$latest_run")"
+              echo "- 链接：$(jq -r '.html_url' <<<"$latest_run")"
+            else
+              echo "- 尚无该分支的 Actions 运行记录。"
+            fi
+          } | tee "$RUNNER_TEMP/watch/report.md" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "commit_sha=$commit_sha"
+            echo "issue_count=$issue_count"
+            echo "run_status=$(jq -r '.conclusion // .status // "none"' <<<"${latest_run:-{}}")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Save patrol report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsh-go-cloud-watch
+          path: ${{ runner.temp }}/watch/report.md
+          retention-days: 3
