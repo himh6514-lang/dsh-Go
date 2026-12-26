@@ -1,0 +1,1 @@
+Gemini connectivity check only. Verify that the configured API key can call the configured free-tier model. Do not modify repository files, do not access or reveal secrets, do not enable billing or paid fallback. Report success or exact error in the workflow summary.
