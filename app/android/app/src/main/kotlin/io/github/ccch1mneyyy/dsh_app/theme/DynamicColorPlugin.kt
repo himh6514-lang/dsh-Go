@@ -1,6 +1,7 @@
 package io.github.ccch1mneyyy.dsh_app.theme
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
@@ -59,12 +60,15 @@ class DynamicColorPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 object ThemeAccent {
     private const val PREFS = "FlutterSharedPreferences"
     private const val KEY = "flutter.appearance.notify_color"
+    private const val DARK_KEY = "flutter.appearance.notify_color_dark"
 
     /** 雾蓝, until the app has written one. */
     private const val DEFAULT = 0xFF4B67B4.toInt()
 
     fun notificationColor(context: Context): Int = runCatching {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.contains(KEY)) prefs.getLong(KEY, 0L).toInt() else DEFAULT
+        val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val key = if (dark && prefs.contains(DARK_KEY)) DARK_KEY else KEY
+        if (prefs.contains(key)) prefs.getLong(key, 0L).toInt() else DEFAULT
     }.getOrDefault(DEFAULT)
 }
