@@ -130,7 +130,8 @@ internal object CompanionConversationNotification {
         } else {
             @Suppress("DEPRECATION") Notification.Builder(context)
         }
-        return builder.setSmallIcon(R.drawable.ic_stat_dsh).setContentTitle(PhoneNotificationMarker.label(name))
+        return builder.setSmallIcon(R.drawable.ic_stat_dsh).setColor(ThemeAccent.notificationColor(context))
+            .setContentTitle(PhoneNotificationMarker.label(name))
             .setContentText(AppStrings.get(context, R.string.companion_is_here))
             .setOngoing(true).build()
     }
@@ -191,17 +192,16 @@ internal object CompanionConversationNotification {
                 PhoneNotificationMarker.label(AppStrings.get(context, R.string.companion_open_task)), task).build())
             if (!resident) builder.setContentIntent(task)
         }
-        val locked = context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
-        // A MessagingStyle with no messages makes System UI throw NoSuchElementException
-        // while inflating it, so the foreground notification is rejected and the app is
-        // killed (right after turning "always here" on, before anything was said).
-        if (Build.VERSION.SDK_INT >= 24 && !locked && lines.isNotEmpty()) {
+        // Keep the conversation style on the lock screen too. VISIBILITY_PRIVATE plus the
+        // neutral publicVersion below lets Android apply the person's own lock-screen
+        // notification privacy setting instead of hiding messages merely because the keyguard
+        // is currently visible. Only the latest two turns are included to keep the card compact.
+        // Never build MessagingStyle with zero messages: some SystemUI versions reject it.
+        if (Build.VERSION.SDK_INT >= 24 && lines.isNotEmpty()) {
             val style = Notification.MessagingStyle(PhoneNotificationMarker.label(AppStrings.get(context, R.string.companion_you)))
                 .setConversationTitle(displayName)
-            for (line in lines) style.addMessage(line.text, line.at, if (line.user) null else displayName)
+            for (line in lines.takeLast(2)) style.addMessage(line.text, line.at, if (line.user) null else displayName)
             builder.setStyle(style)
-        } else if (locked) {
-            builder.setContentText(AppStrings.get(context, R.string.companion_is_here))
         }
         val neutral = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channel) else Notification.Builder(context))
             .setSmallIcon(R.drawable.ic_stat_dsh).setColor(ThemeAccent.notificationColor(context))
