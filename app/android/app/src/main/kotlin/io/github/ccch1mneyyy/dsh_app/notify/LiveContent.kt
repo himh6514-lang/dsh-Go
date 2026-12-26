@@ -47,6 +47,8 @@ data class LiveContent(
     val hasActiveRuns: Boolean = (kind == Kind.PHONE || kind == Kind.RUNNING),
     /** Theme accent ARGB int; part of equality so palette changes trigger immediate repost. */
     val accentArgb: Int? = null,
+    /** Dark-mode theme accent; selected when the system UI is dark. */
+    val accentDarkArgb: Int? = null,
     /** Extra concurrent runs or pending items (0 = single). */
     val badgeCount: Int = 0,
     /** App locale ("zh" | "en" | "ja" | "ru" | "es" | "ko"); part of equality so language changes trigger immediate repost. */
@@ -123,6 +125,7 @@ data class LiveContent(
                 declineLabel = trimmed("declineLabel", ACTION_LABEL_MAX),
                 hasActiveRuns = (raw("hasActiveRuns") as? Boolean) ?: (kind == Kind.RUNNING),
                 accentArgb = (raw("accentArgb") as? Number)?.toInt(),
+                accentDarkArgb = (raw("accentDarkArgb") as? Number)?.toInt(),
                 badgeCount = (raw("badgeCount") as? Number)?.toInt()?.coerceAtLeast(0) ?: 0,
                 locale = AppStrings.supportedLanguage(trimmed("locale", 16)),
                 stopAllowed = (raw("canStop") as? Boolean) ?: true,
