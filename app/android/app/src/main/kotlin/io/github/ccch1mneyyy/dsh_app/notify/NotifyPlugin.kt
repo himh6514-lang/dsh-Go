@@ -135,7 +135,7 @@ class NotifyPlugin :
             val s = liveReplySink
             if (s != null) s.success(reply) else pendingLiveReplies.addLast(reply)
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) deliver() else main.post(deliver)
+        if (Looper.myLooper() == Looper.getMainLooper()) deliver() else main.post { deliver() }
     }
 
     // MethodChannel
