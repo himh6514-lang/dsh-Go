@@ -27,13 +27,16 @@ jobs:
   build:
     name: Build Android arm64 Debug APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.ref }}
           persist-credentials: false
+
+      - name: Build bundled ARM64 Linux runtime
+        run: bash runtime/build-runtime.sh arm64-v8a
 
       - name: Set up Java
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
