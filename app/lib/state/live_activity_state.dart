@@ -21,7 +21,7 @@ import 'notify_state.dart';
 export '../notify/live_activity.dart';
 
 String _liveChatLine(String speaker, String text) {
-  final compact = text.replaceAll(RegExp(r'\\s+'), ' ').trim();
+  final compact = text.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (compact.isEmpty) return '';
   final clipped = compact.length > 120 ? '${compact.substring(0, 119)}…' : compact;
   return '$speaker：$clipped';
