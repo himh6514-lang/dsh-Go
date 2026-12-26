@@ -2,6 +2,15 @@ name: Test APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches:
+      - feature/voice-wakeup
+    paths:
+      - ".github/workflows/test-apk.yml"
+      - "app/**"
+      - "packages/**"
+      - "tooling/build-apk.sh"
+      - "runtime/**"
   push:
     branches:
       - feature/voice-wakeup
@@ -84,4 +93,4 @@ jobs:
           name: dsh-go-debug-arm64
           path: app/build/app/outputs/flutter-apk/app-arm64-debug.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'pull_request' && 1 || 7 }}
