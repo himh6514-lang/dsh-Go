@@ -245,6 +245,20 @@ void main() {
     expect(titles[const PetTarget(_local, 's39')], 'S39');
   });
 
+  test('recent chat lines are carried in order and participate in equality', () {
+    final live = liveActivityOf(
+      pet: _pet(PetStateName.working, target: a),
+      runs: [_run('a', title: 'A')],
+      pending: const [],
+    )!;
+    final withMessages = live.withRecentMessages(const ['你：你好', 'DSH：我在']);
+    expect(withMessages.recentMessages, ['你：你好', 'DSH：我在']);
+    expect(withMessages, isNot(live));
+    final activityMap = LivePush(enabled: true, activity: withMessages).toMap()['activity']! as Map<String, Object?>;
+    expect(activityMap['recentMessages'], ['你：你好', 'DSH：我在']);
+    expect(live.withRecentMessages(const ['你：你好', 'DSH：我在']), withMessages);
+  });
+
   test('the push carries the pet and the conversation the way native reads it', () {
     final live = liveActivityOf(
       pet: _pet(PetStateName.working, target: a),
