@@ -22,7 +22,7 @@ import 'remote/remote_background.dart';
 import 'state/app_info.dart';
 import 'state/exec_host_bridge_state.dart' show execHostBridgeStatusProvider;
 import 'state/appearance_state.dart';
-import 'state/live_activity_state.dart' show liveActivityProvider;
+import 'state/live_activity_state.dart' show liveActivityBridgeProvider, liveActivityProvider;
 import 'state/locale_state.dart';
 import 'state/notify_state.dart' show notifyChannelProvider;
 import 'state/root_state.dart' show localRootSyncProvider;
@@ -253,6 +253,7 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.home == null) ref.watch(liveActivityBridgeProvider);
     if (widget.home == null) ref.watch(remoteBackgroundProvider);
     // Only Android's native phone control knows her sessions.
     if (Platform.isAndroid) {
