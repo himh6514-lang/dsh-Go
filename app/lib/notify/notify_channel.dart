@@ -266,6 +266,7 @@ class LivePush {
     this.hasActiveRuns,
     this.canStop,
     this.accentArgb,
+    this.accentDarkArgb,
     this.badgeCount,
     this.locale,
     this.forceRefresh,
@@ -281,6 +282,7 @@ class LivePush {
   final bool? hasActiveRuns;
   final bool? canStop;
   final int? accentArgb;
+  final int? accentDarkArgb;
   final int? badgeCount;
   final String? locale;
   final bool? forceRefresh;
@@ -296,6 +298,7 @@ class LivePush {
     'hasActiveRuns': ?hasActiveRuns,
     'canStop': ?canStop,
     'accentArgb': ?accentArgb,
+    'accentDarkArgb': ?accentDarkArgb,
     'badgeCount': ?badgeCount,
     'locale': ?locale,
     'forceRefresh': ?forceRefresh,
@@ -314,6 +317,7 @@ class LivePush {
       other.hasActiveRuns == hasActiveRuns &&
       other.canStop == canStop &&
       other.accentArgb == accentArgb &&
+      other.accentDarkArgb == accentDarkArgb &&
       other.badgeCount == badgeCount &&
       other.locale == locale &&
       other.forceRefresh == forceRefresh;
@@ -330,6 +334,7 @@ class LivePush {
     hasActiveRuns,
     canStop,
     accentArgb,
+    accentDarkArgb,
     badgeCount,
     locale,
     forceRefresh,
