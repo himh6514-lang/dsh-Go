@@ -442,8 +442,8 @@ class ChatAlertsController extends Notifier<ChatAlert?> {
         identical(_lifetime, lifetime) &&
         identical(_trackers[reply.host]?.$2, attached.$2) &&
         attached.$2.source.connected &&
-        client.mux.generation == generation;
-    if (!current() || generation == null) return false;
+        (generation == null || client.mux.generation == generation);
+    if (!current()) return false;
     try {
       await client.prompt(reply.sessionId, reply.text, mode: PromptMode.queue);
       if (!current()) return false;
