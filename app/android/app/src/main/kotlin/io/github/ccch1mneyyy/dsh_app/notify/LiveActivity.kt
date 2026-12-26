@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -212,6 +213,8 @@ object LiveActivity {
 
     const val ACTION_LIVE_STOP = "io.github.ccch1mneyyy.dsh_app.LIVE_STOP"
     const val ACTION_LIVE_APPROVAL = "io.github.ccch1mneyyy.dsh_app.LIVE_APPROVAL"
+    const val ACTION_LIVE_REPLY = "io.github.ccch1mneyyy.dsh_app.LIVE_REPLY"
+    private const val EXTRA_LIVE_REPLY = "dsh_live_reply"
 
     private const val PREFS = "dsh_live"
     private const val K_ENABLED = "enabled"
@@ -464,6 +467,30 @@ object LiveActivity {
         val host = intent.getStringExtra("host")?.takeIf { it.isNotEmpty() } ?: return
         val sessionId = intent.getStringExtra("sessionId")?.takeIf { it.isNotEmpty() } ?: return
         NotifyPlugin.emitLiveStop(host, sessionId)
+    }
+
+    /** Handles an inline reply from the live activity (BroadcastReceiver on main thread). */
+    fun receiveReply(context: Context, intent: Intent) {
+        val ctx = attach(context)
+        if (isLocked(ctx)) return
+        val host = intent.getStringExtra("host")?.takeIf { it.isNotEmpty() } ?: return
+        val sessionId = intent.getStringExtra("sessionId")?.takeIf { it.isNotEmpty() } ?: return
+        val text = RemoteInput.getResultsFromIntent(intent)
+            ?.getCharSequence(EXTRA_LIVE_REPLY)?.toString()?.trim()
+            ?.takeIf { it.isNotEmpty() && it.length <= 4000 } ?: return
+        if (!NotifyPlugin.dispatchLiveReply(host, sessionId, text)) {
+            runCatching {
+                ctx.startActivity(
+                    Intent(ctx, MainActivity::class.java)
+                        .setAction(ACTION_LIVE_REPLY)
+                        .putExtra("host", host)
+                        .putExtra("sessionId", sessionId)
+                        .putExtra("text", text)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                )
+            }
+        }
+        refresh(ctx, immediate = true)
     }
 
     /** Handles an Approve / Decline button tap from the waiting live activity (BroadcastReceiver on main thread). */
@@ -739,12 +766,22 @@ object LiveActivity {
             c.text
         }
         val badgeSubText = if (processingApproval) null else liveBadgeSubText(c.badgeCount, locked)
-        val expandedBody = formatLiveExpandedBody(bodyText, c.badgeCount, locked, processingApproval)
+        val recentMessages = if (locked) emptyList() else c.recentMessages
+        val recentBody = recentMessages.joinToString("\n")
+        val notificationText = when {
+            recentBody.isEmpty() -> bodyText
+            bodyText.isEmpty() -> recentBody
+            else -> "$bodyText · $recentBody"
+        }
+        val expandedBody = buildString {
+            append(formatLiveExpandedBody(bodyText, c.badgeCount, locked, processingApproval))
+            if (recentBody.isNotEmpty()) append("\n\n").append(recentBody)
+        }
         val builder = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_dsh)
             .setColor(color)
             .setContentTitle(PhoneNotificationMarker.label(c.title))
-            .setContentText(bodyText.ifEmpty { null })
+            .setContentText(notificationText.ifEmpty { null })
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(if (c.busy) Notification.CATEGORY_PROGRESS else Notification.CATEGORY_STATUS)
@@ -818,6 +855,21 @@ object LiveActivity {
             }
         }
 
+        // Inline RemoteInput appears when the promoted notification is expanded.
+        // It remains bound to this exact Host/session rather than the currently selected chat.
+        if (!locked && c.kind != LiveContent.Kind.PHONE && !c.host.isNullOrBlank() && !c.sessionId.isNullOrBlank()) {
+            val replyLabel = "回复"
+            val actionBuilder = Notification.Action.Builder(
+                null,
+                PhoneNotificationMarker.label(replyLabel),
+                liveReplyIntent(ctx, c),
+            ).addRemoteInput(
+                RemoteInput.Builder(EXTRA_LIVE_REPLY).setLabel(replyLabel).build(),
+            ).setAllowGeneratedReplies(true)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) actionBuilder.setAuthenticationRequired(true)
+            registerAction(replyLabel, actionBuilder.build())
+        }
+
         val icon = picture?.let(Icon::createWithBitmap) ?: Icon.createWithResource(ctx, R.mipmap.ic_launcher)
         XiaomiFocus.apply(ctx, builder, c, icon, locked = locked, actions = focusActions)
         val notification = builder.build()
@@ -852,6 +904,27 @@ object LiveActivity {
         return PendingIntent.getActivity(
             ctx, ID, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    private fun liveReplyIntent(ctx: Context, c: LiveContent): PendingIntent {
+        val host = c.host!!
+        val sessionId = c.sessionId!!
+        val intent = Intent(ctx, NotifyActionReceiver::class.java)
+            .setAction(ACTION_LIVE_REPLY)
+            .setData(
+                Uri.Builder().scheme("dsh-notify").authority("live-reply")
+                    .appendQueryParameter("host", host)
+                    .appendQueryParameter("session", sessionId)
+                    .build(),
+            )
+            .putExtra("host", host)
+            .putExtra("sessionId", sessionId)
+        return PendingIntent.getBroadcast(
+            ctx,
+            ID + 6,
+            intent,
+            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }
 
