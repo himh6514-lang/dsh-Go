@@ -13,6 +13,7 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
+import java.util.ArrayDeque
 
 /**
  * Flutter bridge for chat notifications: MethodChannel `dsh/notify` (status / show / cancel /
@@ -125,7 +126,7 @@ class NotifyPlugin :
         val sessionId = intent.getStringExtra("sessionId")?.takeIf { it.isNotBlank() && it.length <= 200 } ?: return null
         val text = intent.getStringExtra("text")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 4000 } ?: return null
         intent.action = null
-        intent.replaceExtras(null as android.os.Bundle?)
+        intent.replaceExtras(android.os.Bundle())
         return mapOf("host" to host, "sessionId" to sessionId, "text" to text)
     }
 
