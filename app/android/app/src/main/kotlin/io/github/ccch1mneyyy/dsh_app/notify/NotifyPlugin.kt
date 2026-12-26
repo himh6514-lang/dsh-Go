@@ -37,7 +37,10 @@ class NotifyPlugin :
     private lateinit var methods: MethodChannel
     private lateinit var events: EventChannel
     private lateinit var actions: EventChannel
+    private lateinit var liveReplies: EventChannel
     private var actionSink: EventChannel.EventSink? = null
+    private var liveReplySink: EventChannel.EventSink? = null
+    private val pendingLiveReplies = ArrayDeque<Map<String, Any?>>()
     private var activity: ActivityPluginBinding? = null
     private var sink: EventChannel.EventSink? = null
     private var pendingTap: Map<String, Any?>? = null
@@ -53,6 +56,15 @@ class NotifyPlugin :
                 override fun onCancel(arguments: Any?) { actionSink = null }
             })
         }
+        liveReplies = EventChannel(binding.binaryMessenger, "dsh/notify/live_replies").also {
+            it.setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                    liveReplySink = events
+                    while (pendingLiveReplies.isNotEmpty()) events.success(pendingLiveReplies.removeFirst())
+                }
+                override fun onCancel(arguments: Any?) { liveReplySink = null }
+            })
+        }
         // Defer stale live-activity cleanup past synchronous DshFlutterEngine.getOrCreate().
         main.post { if (instance === this) LiveActivity.refresh(appContext) }
     }
@@ -61,7 +73,10 @@ class NotifyPlugin :
         methods.setMethodCallHandler(null)
         events.setStreamHandler(null)
         actions.setStreamHandler(null)
+        liveReplies.setStreamHandler(null)
         actionSink = null
+        liveReplySink = null
+        pendingLiveReplies.clear()
         if (instance === this) instance = null
         sink = null
     }
@@ -73,6 +88,8 @@ class NotifyPlugin :
         binding.addOnNewIntentListener(this)
         if (binding.activity.intent?.action == ChatNotifier.ACTION_OPEN) {
             notifier.takeTap(binding.activity.intent)?.let(::deliver)
+        } else if (binding.activity.intent?.action == LiveActivity.ACTION_LIVE_REPLY) {
+            takeLiveReply(binding.activity.intent)?.let(::deliverLiveReply)
         }
     }
 
@@ -86,6 +103,11 @@ class NotifyPlugin :
     }
 
     override fun onNewIntent(intent: Intent): Boolean {
+        if (intent.action == LiveActivity.ACTION_LIVE_REPLY) {
+            val reply = takeLiveReply(intent) ?: return false
+            deliverLiveReply(reply)
+            return true
+        }
         if (intent.action != ChatNotifier.ACTION_OPEN) return false
         val tap = notifier.takeTap(intent) ?: return false
         deliver(tap)
@@ -95,6 +117,24 @@ class NotifyPlugin :
     private fun deliver(tap: Map<String, Any?>) {
         val s = sink
         if (s != null) s.success(tap) else pendingTap = tap
+    }
+
+    private fun takeLiveReply(intent: Intent?): Map<String, Any?>? {
+        if (intent?.action != LiveActivity.ACTION_LIVE_REPLY) return null
+        val host = intent.getStringExtra("host")?.takeIf { it.isNotBlank() } ?: return null
+        val sessionId = intent.getStringExtra("sessionId")?.takeIf { it.isNotBlank() && it.length <= 200 } ?: return null
+        val text = intent.getStringExtra("text")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 4000 } ?: return null
+        intent.action = null
+        intent.replaceExtras(null as android.os.Bundle?)
+        return mapOf("host" to host, "sessionId" to sessionId, "text" to text)
+    }
+
+    private fun deliverLiveReply(reply: Map<String, Any?>) {
+        val deliver = {
+            val s = liveReplySink
+            if (s != null) s.success(reply) else pendingLiveReplies.addLast(reply)
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) deliver() else main.post(deliver)
     }
 
     // MethodChannel
@@ -246,6 +286,14 @@ class NotifyPlugin :
                 }
                 true
             }
+        }
+
+        /** Sends a tapped Stop button on the running live activity to Dart's `liveStop` handler on main thread. */
+        fun dispatchLiveReply(host: String, sessionId: String, text: String): Boolean {
+            val plugin = instance ?: return false
+            if (host.isBlank() || sessionId.isBlank() || text.isBlank()) return false
+            plugin.deliverLiveReply(mapOf("host" to host, "sessionId" to sessionId, "text" to text))
+            return true
         }
 
         /** Sends a tapped Stop button on the running live activity to Dart's `liveStop` handler on main thread. */
