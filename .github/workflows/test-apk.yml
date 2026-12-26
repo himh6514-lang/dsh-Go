@@ -1,0 +1,65 @@
+name: Test APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/voice-wakeup
+    paths:
+      - ".github/workflows/test-apk.yml"
+      - "app/**"
+      - "packages/**"
+      - "tooling/build-apk.sh"
+      - "runtime/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.47.7
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    name: Build Android arm64 Debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Resolve locked Flutter dependencies
+        working-directory: app
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build arm64 Debug APK
+        run: bash tooling/build-apk.sh --debug -f arm64 --build-name 1.0.0
+
+      - name: Upload APK artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dsh-go-debug-arm64
+          path: app/build/app/outputs/flutter-apk/app-arm64-debug.apk
+          if-no-files-found: error
+          retention-days: 7
