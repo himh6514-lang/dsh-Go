@@ -55,6 +55,14 @@ jobs:
         working-directory: app
         run: flutter pub get --enforce-lockfile
 
+      - name: Run Flutter notification regression tests
+        working-directory: app
+        run: flutter test test/notify/live_activity_test.dart test/notify/notify_state_test.dart
+
+      - name: Run Android notification unit tests
+        working-directory: app/android
+        run: ./gradlew testDebugUnitTest
+
       - name: Build arm64 Debug APK
         run: bash tooling/build-apk.sh --debug -f arm64 --build-name 1.0.0
 
