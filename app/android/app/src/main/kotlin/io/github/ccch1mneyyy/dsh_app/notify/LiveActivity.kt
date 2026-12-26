@@ -478,7 +478,8 @@ object LiveActivity {
         val text = RemoteInput.getResultsFromIntent(intent)
             ?.getCharSequence(EXTRA_LIVE_REPLY)?.toString()?.trim()
             ?.takeIf { it.isNotEmpty() && it.length <= 4000 } ?: return
-        if (!NotifyPlugin.dispatchLiveReply(host, sessionId, text)) {
+        val mode = intent.getStringExtra("mode")?.takeIf { it == "steer" || it == "queue" } ?: "queue"
+        if (!NotifyPlugin.dispatchLiveReply(host, sessionId, text, mode)) {
             runCatching {
                 ctx.startActivity(
                     Intent(ctx, MainActivity::class.java)
@@ -486,6 +487,7 @@ object LiveActivity {
                         .putExtra("host", host)
                         .putExtra("sessionId", sessionId)
                         .putExtra("text", text)
+                        .putExtra("mode", mode)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 )
             }
@@ -920,6 +922,7 @@ object LiveActivity {
             )
             .putExtra("host", host)
             .putExtra("sessionId", sessionId)
+            .putExtra("mode", if (c.busy) "steer" else "queue")
         return PendingIntent.getBroadcast(
             ctx,
             ID + 6,
