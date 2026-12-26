@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/cloud-watch.yml"
+      - ".github/workflows/ai-development.yml"
 
 permissions:
   contents: read
