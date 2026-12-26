@@ -124,6 +124,10 @@ final iosLiveProvider = Provider<IosLive>((ref) {
 /// both 原生 and 网页 modes). Equal pushes are not sent twice.
 final liveActivityBridgeProvider = Provider<void>((ref) {
   final os = ref.read(operatingSystemProvider);
+  if (os == 'android') {
+    // Keep the notification action bridge alive while the native live activity is active.
+    ref.read(chatAlertsProvider);
+  }
   if (os == 'ios') {
     final sender = _IosLiveSender(ref);
     ref.listen<IosLive>(iosLiveProvider, (previous, next) {
