@@ -12,8 +12,8 @@ import '../notify/live_art.dart';
 import '../pets/pet_signals.dart';
 import '../pets/pet_state.dart';
 import 'android_features.dart';
-import 'chat_state.dart';
 import 'appearance_state.dart';
+import 'chat_state.dart';
 import 'hosts_state.dart';
 import 'locale_state.dart';
 import 'notify_state.dart';
@@ -62,7 +62,7 @@ final liveActivityProvider = Provider<LiveActivity?>((ref) {
       if (line.isNotEmpty) lines.add(line);
     }
   }
-  return activity?.withRecentMessages(lines.skip((lines.length - 2).clamp(0, lines.length)).toList()) ?? activity;
+  return activity?.withRecentMessages(lines.skip((lines.length - 2).clamp(0, lines.length).toInt()).toList()) ?? activity;
 });
 
 /// What `dsh/notify` is told: off with notifications or the switch, else the
