@@ -125,9 +125,10 @@ class NotifyPlugin :
         val host = intent.getStringExtra("host")?.takeIf { it.isNotBlank() } ?: return null
         val sessionId = intent.getStringExtra("sessionId")?.takeIf { it.isNotBlank() && it.length <= 200 } ?: return null
         val text = intent.getStringExtra("text")?.trim()?.takeIf { it.isNotEmpty() && it.length <= 4000 } ?: return null
+        val mode = intent.getStringExtra("mode")?.takeIf { it == "steer" || it == "queue" } ?: "queue"
         intent.action = null
         intent.replaceExtras(android.os.Bundle())
-        return mapOf("host" to host, "sessionId" to sessionId, "text" to text)
+        return mapOf("host" to host, "sessionId" to sessionId, "text" to text, "mode" to mode)
     }
 
     private fun deliverLiveReply(reply: Map<String, Any?>) {
@@ -290,10 +291,11 @@ class NotifyPlugin :
         }
 
         /** Sends a tapped Stop button on the running live activity to Dart's `liveStop` handler on main thread. */
-        fun dispatchLiveReply(host: String, sessionId: String, text: String): Boolean {
+        fun dispatchLiveReply(host: String, sessionId: String, text: String, mode: String): Boolean {
             val plugin = instance ?: return false
             if (host.isBlank() || sessionId.isBlank() || text.isBlank()) return false
-            plugin.deliverLiveReply(mapOf("host" to host, "sessionId" to sessionId, "text" to text))
+            val safeMode = if (mode == "steer") "steer" else "queue"
+            plugin.deliverLiveReply(mapOf("host" to host, "sessionId" to sessionId, "text" to text, "mode" to safeMode))
             return true
         }
 
